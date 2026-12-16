@@ -1,0 +1,2843 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>یاقوت شب دی | Ruby of the Dey Night</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       THEME TOKENS & GLOBAL RESET (SOUL KNIGHT HI-BIT NOCTURNAL PALETTE)
+       ========================================================================= */
+    :root {
+      --bg-void: #06070c;
+      --surface: rgba(13, 16, 28, 0.88);
+      --surface-elevated: rgba(20, 25, 43, 0.95);
+      --border-subtle: rgba(251, 191, 36, 0.28);
+      --border-crimson: rgba(230, 25, 75, 0.55);
+      --gold: #f59e0b;
+      --gold-bright: #fde68a;
+      --ruby: #e6194b;
+      --ruby-soft: #fda4af;
+      --frost: #38bdf8;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Fullscreen live pixel-art canvas */
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* =========================================================================
+       HUD LAYER (NON-BLOCKING OVERLAYS)
+       ========================================================================= */
+    #hudLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    #hudLayer.active {
+      display: flex;
+    }
+
+    .hud-top {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: var(--surface);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 6px 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-chip.timer {
+      border-color: rgba(253, 230, 138, 0.45);
+      color: var(--gold-bright);
+    }
+
+    .stat-chip.combo {
+      border-color: var(--border-crimson);
+      color: var(--ruby-soft);
+      display: none;
+    }
+
+    .stat-chip.combo.visible {
+      display: inline-flex;
+    }
+
+    .ruby-pip {
+      width: 10px;
+      height: 10px;
+      background: var(--ruby);
+      border: 1px solid #fecdd3;
+      transform: rotate(45deg);
+      box-shadow: 0 0 8px rgba(230, 25, 75, 0.85);
+      flex-shrink: 0;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--gold-bright);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--gold-bright);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Dual progress bars: Ruby Storm & Dawn Distance */
+    .meters-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 540px) {
+      .meters-grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+    }
+
+    .progress-track {
+      position: relative;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(10, 13, 23, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+    }
+
+    .progress-track.ruby-track {
+      border-color: rgba(230, 25, 75, 0.45);
+    }
+
+    .progress-track.dawn-track {
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.12s linear;
+      border-radius: 999px;
+    }
+
+    .progress-fill.ruby-fill {
+      background: linear-gradient(90deg, #9f1239, #e6194b, #fb7185);
+    }
+
+    .progress-fill.ruby-fill.storm-active {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24, #fef08a);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.9);
+    }
+
+    .progress-fill.dawn-fill {
+      background: linear-gradient(90deg, #1d4ed8, #f59e0b, #fde68a);
+    }
+
+    .progress-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+      pointer-events: none;
+    }
+
+    /* Live Poetry & Event Toast Banner */
+    #poetryBanner {
+      align-self: center;
+      max-width: 680px;
+      background: rgba(10, 13, 24, 0.84);
+      border: 1px solid rgba(253, 230, 138, 0.4);
+      border-radius: 14px;
+      padding: 8px 16px;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    #poetryBanner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .poetry-tag {
+      font-size: 10.5px;
+      color: var(--gold);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .poetry-line {
+      font-size: 13.5px;
+      color: var(--gold-bright);
+      font-weight: 700;
+      line-height: 1.55;
+    }
+
+    /* Mobile Touch Action Buttons (Bottom Corners) */
+    .touch-pads {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      .touch-pads {
+        display: flex;
+      }
+    }
+
+    .touch-btn {
+      pointer-events: auto;
+      min-width: 78px;
+      height: 54px;
+      padding: 0 16px;
+      border-radius: 16px;
+      background: rgba(15, 19, 34, 0.78);
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      color: var(--gold-bright);
+      font-size: 14px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(6px);
+    }
+
+    .touch-btn:active {
+      background: rgba(230, 25, 75, 0.35);
+      border-color: var(--ruby-soft);
+      transform: scale(0.95);
+    }
+
+    /* =========================================================================
+       MODALS & SCREENS (MENU, DIALOGUE, PAUSED, ENDED, CREDITS, ENDINGS)
+       ========================================================================= */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+      pointer-events: none;
+    }
+
+    .screen-overlay.active {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    /* Menu floats cleanly over the live animated canvas without a heavy dark wall */
+    #menuScreen.active {
+      background: radial-gradient(circle at 50% 42%, rgba(6, 7, 12, 0.14) 0%, rgba(6, 7, 12, 0.58) 100%);
+    }
+
+    .modal-backdrop.active {
+      background: rgba(5, 6, 11, 0.78);
+      backdrop-filter: blur(5px);
+    }
+
+    .card-panel {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface-elevated);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 22px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.78), 0 0 32px rgba(230, 25, 75, 0.14);
+      position: relative;
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .menu-card {
+      background: rgba(12, 15, 27, 0.76);
+      backdrop-filter: blur(6px);
+      border-color: rgba(251, 191, 36, 0.42);
+    }
+
+    .pixel-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ruby-soft);
+      background: rgba(230, 25, 75, 0.16);
+      border: 1px solid rgba(230, 25, 75, 0.4);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .hero-title {
+      font-size: clamp(28px, 6vw, 42px);
+      font-weight: 900;
+      line-height: 1.2;
+      background: linear-gradient(135deg, #ffffff 0%, #fde68a 52%, #fb7185 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 6px 24px rgba(230, 25, 75, 0.25);
+      margin-bottom: 6px;
+    }
+
+    .hero-subtitle {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      margin-bottom: 16px;
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .game-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1.5px solid transparent;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    .game-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+    }
+
+    .game-btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #be123c 0%, #e6194b 55%, #f59e0b 135%);
+      color: #ffffff;
+      border-color: rgba(253, 230, 138, 0.55);
+      box-shadow: 0 8px 24px rgba(230, 25, 75, 0.42);
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--gold-bright);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .btn-ghost {
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--text-secondary);
+      border-color: rgba(255, 255, 255, 0.14);
+      font-size: 13px;
+      padding: 10px 14px;
+    }
+
+    .controls-box {
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: rgba(7, 9, 16, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.75;
+    }
+
+    .meta-strip {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--gold-bright);
+    }
+
+    .author-tag {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .author-tag strong {
+      color: var(--gold-bright);
+      font-weight: 900;
+    }
+
+    /* Dialogue Box (Soul Knight pixel-framed story) */
+    .speaker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      padding: 5px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .dialogue-text {
+      font-size: 15px;
+      line-height: 1.9;
+      color: var(--text-primary);
+      min-height: 84px;
+      margin-bottom: 16px;
+    }
+
+    /* Ending & Summary Card */
+    .ending-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(253, 230, 138, 0.45);
+      color: var(--gold-bright);
+    }
+
+    .ending-badge.six-min {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.3), rgba(230, 25, 75, 0.3));
+      border-color: #fef08a;
+      color: #fef9c3;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+    }
+
+    .ending-title {
+      font-size: clamp(22px, 5vw, 30px);
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .ending-story {
+      font-size: 13.5px;
+      line-height: 1.8;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    .stats-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: rgba(8, 11, 20, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .stat-box-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .stat-box-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shahnameh-box {
+      background: linear-gradient(135deg, rgba(230, 25, 75, 0.14), rgba(245, 158, 11, 0.14));
+      border: 1px solid rgba(253, 230, 138, 0.45);
+      border-radius: 14px;
+      padding: 13px 14px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .shahnameh-meta {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ruby-soft);
+      margin-bottom: 5px;
+    }
+
+    .shahnameh-verse {
+      font-size: 14.5px;
+      font-weight: 800;
+      line-height: 1.85;
+      color: var(--gold-bright);
+    }
+
+    .endings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+
+    .ending-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(8, 11, 20, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ending-item.unlocked {
+      border-color: rgba(253, 230, 138, 0.45);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .ending-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .ending-item-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .credits-hero {
+      text-align: center;
+      padding: 14px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(230, 25, 75, 0.18), rgba(15, 23, 42, 0.9), rgba(245, 158, 11, 0.16));
+      border: 1px solid rgba(253, 230, 138, 0.45);
+      margin-bottom: 14px;
+    }
+
+    .credits-name {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--gold-bright);
+      margin: 4px 0;
+    }
+
+    .credits-en {
+      font-size: 12px;
+      letter-spacing: 1.2px;
+      color: var(--ruby-soft);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <!-- Live Pixel-Art Canvas -->
+  <canvas id="gameCanvas" aria-label="محیط بازی یاقوت شب دی"></canvas>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hudLayer">
+    <div class="hud-top">
+      <div class="hud-row">
+        <div class="hud-stats">
+          <div class="stat-chip">
+            <span>🌙</span>
+            <span id="hudDistance">۰ متر</span>
+          </div>
+          <div class="stat-chip timer">
+            <span>⏳</span>
+            <span id="hudTimer">۰۰:۰۰ / ۰۶:۰۰</span>
+          </div>
+          <div class="stat-chip">
+            <span class="ruby-pip"></span>
+            <span id="hudRubies">۰</span>
+          </div>
+          <div class="stat-chip combo" id="hudComboChip">
+            <span>🔥</span>
+            <span id="hudCombo">x1</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" class="icon-btn" id="btnMuteHud" title="قطع یا وصل صدا (M)" aria-label="صدا">🔊</button>
+          <button type="button" class="icon-btn" id="btnPauseHud" title="توقف موقت (P / Esc)" aria-label="توقف موقت">⏸</button>
+        </div>
+      </div>
+
+      <div class="meters-grid">
+        <div class="progress-track ruby-track">
+          <div class="progress-fill ruby-fill" id="rubyBarFill"></div>
+          <div class="progress-text" id="rubyBarLabel">طوفان یاقوت: ۰٪</div>
+        </div>
+        <div class="progress-track dawn-track">
+          <div class="progress-fill dawn-fill" id="dawnBarFill"></div>
+          <div class="progress-text" id="dawnBarLabel">تا سپیده یلدا: ۰ / ۱۲۰۰ متر</div>
+        </div>
+      </div>
+
+      <div id="poetryBanner">
+        <div class="poetry-tag" id="poetryTag">شاهنامه فردوسی</div>
+        <div class="poetry-line" id="poetryLine"></div>
+      </div>
+    </div>
+
+    <div class="touch-pads">
+      <button type="button" class="touch-btn" id="btnTouchSlide">⬇️ سر خوردن</button>
+      <button type="button" class="touch-btn" id="btnTouchJump">⬆️ پرش</button>
+    </div>
+  </div>
+
+  <!-- Start Screen (Over Live Animated Scene) -->
+  <section id="menuScreen" class="screen-overlay active" aria-label="منوی اصلی">
+    <div class="card-panel menu-card">
+      <div class="pixel-kicker">✦ شب چله • پیکسل‌آرت یاقوتی</div>
+      <h1 class="hero-title">یاقوت شب دی</h1>
+      <p class="hero-subtitle">
+        در بلندترین شب سال و سرمای چله، یاقوت‌های انار را بر بام‌های برفی گرد آور،
+        با طوفانِ سرخ بر یخ بتاز و خود را به طلوع سپیده یا پایان شش‌دقیقه‌ای برسان.
+      </p>
+
+      <div class="btn-stack">
+        <button type="button" class="game-btn btn-primary" id="btnQuickStart">⚡ شروع سریع</button>
+        <button type="button" class="game-btn btn-secondary" id="btnStoryStart">📜 آغاز سفر تا سپیده (داستان و دیالوگ)</button>
+        <div class="btn-grid-2">
+          <button type="button" class="game-btn btn-ghost" id="btnOpenEndings">🏆 پایان‌ها (<span id="menuEndingsCount">۰/۵</span>)</button>
+          <button type="button" class="game-btn btn-ghost" id="btnOpenCredits">✨ سازنده (رایان بردبار)</button>
+        </div>
+      </div>
+
+      <div class="controls-box">
+        <div><strong>ویندوز:</strong> <kbd>Space</kbd> یا <kbd>↑</kbd> پرش (دوپرش فعال) • <kbd>↓</kbd> یا <kbd>S</kbd> سر خوردن و شیرجه • <kbd>P</kbd> مکث • <kbd>M</kbd> صدا</div>
+        <div><strong>موبایل:</strong> کشیدن انگشت به بالا/پایین یا دکمه‌های لمسی پایین صفحه</div>
+      </div>
+
+      <div class="meta-strip">
+        <span id="menuBestDist">بهترین رکورد: ۰ متر</span>
+        <span id="menuSoundStatus">صدا: فعال</span>
+      </div>
+
+      <div class="author-tag">
+        طراحی و توسعه: <strong>رایان بردبار</strong> • نسخه ویژه شب یلدا
+      </div>
+    </div>
+  </section>
+
+  <!-- Dialogue Screen -->
+  <section id="dialogueScreen" class="screen-overlay modal-backdrop" aria-label="گفت‌وگوی آغازین">
+    <div class="card-panel">
+      <div class="speaker-badge" id="dialogueSpeaker">🕯️ پیرِ مغان — نگهبان چله</div>
+      <div class="dialogue-text" id="dialogueText"></div>
+      <div class="btn-grid-2">
+        <button type="button" class="game-btn btn-ghost" id="btnSkipDialogue">رد شدن و شروع</button>
+        <button type="button" class="game-btn btn-primary" id="btnNextDialogue">ادامه ←</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause Screen -->
+  <section id="pauseScreen" class="screen-overlay modal-backdrop" aria-label="توقف موقت">
+    <div class="card-panel">
+      <div class="pixel-kicker">⏸ مکث در دل شب چله</div>
+      <h2 class="ending-title">بازی متوقف شد</h2>
+      <p class="ending-story" id="pauseSummary">
+        زمان سپری‌شده دقیقاً متوقف است. هر زمان آماده بودی، مسیر روشنایی را ادامه بده.
+      </p>
+      <div class="btn-stack">
+        <button type="button" class="game-btn btn-primary" id="btnResumeGame">▶ ادامه بازی</button>
+        <button type="button" class="game-btn btn-secondary" id="btnRestartFromPause">🔄 شروع مجدد از ابتدا</button>
+        <button type="button" class="game-btn btn-ghost" id="btnPauseToMenu">🏠 بازگشت به منوی اصلی</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ending & Summary Screen -->
+  <section id="endingScreen" class="screen-overlay modal-backdrop" aria-label="پایان دست">
+    <div class="card-panel">
+      <div class="ending-badge" id="endingBadge">پایان شب</div>
+      <h2 class="ending-title" id="endingTitle">سرانجام سفر</h2>
+      <p class="ending-story" id="endingNarrative"></p>
+
+      <div class="stats-grid-4">
+        <div class="stat-box">
+          <div class="stat-box-label">مسافت پیموده</div>
+          <div class="stat-box-val" id="endStatDist">۰ متر</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">زمان بازی</div>
+          <div class="stat-box-val" id="endStatTime">۰۰:۰۰</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">یاقوت انار</div>
+          <div class="stat-box-val" id="endStatRubies">۰</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">لب تیغ / اوج کمبو</div>
+          <div class="stat-box-val" id="endStatSkill">۰ / x1</div>
+        </div>
+      </div>
+
+      <div class="shahnameh-box" id="endingPoemBox">
+        <div class="shahnameh-meta" id="endingPoemSource">حکیم ابوالقاسم فردوسی — شاهنامه</div>
+        <div class="shahnameh-verse" id="endingPoemVerse"></div>
+      </div>
+
+      <div class="meta-strip" style="margin-top:0; margin-bottom:14px;">
+        <span id="endingUnlockedProgress">پایان‌بندی‌های بازشده: ۰ از ۵</span>
+        <span>سازنده: <strong>رایان بردبار</strong></span>
+      </div>
+
+      <div class="btn-grid-2">
+        <button type="button" class="game-btn btn-ghost" id="btnEndingToMenu">منوی اصلی</button>
+        <button type="button" class="game-btn btn-primary" id="btnPlayAgain">🔄 بازی دوباره</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Endings Tracker Modal -->
+  <section id="endingsModal" class="screen-overlay modal-backdrop" aria-label="دفترچه پایان‌ها">
+    <div class="card-panel">
+      <div class="pixel-kicker">🏆 دفترچه سرنوشت شب دی</div>
+      <h2 class="ending-title">پنج پایان‌بندی بازی</h2>
+      <p class="ending-story">
+        هر پایان، تصویری تازه از پایداری در برابر سرمای چله و پیوند با ابیات شاهنامه فردوسی است.
+      </p>
+      <div class="endings-list" id="endingsTrackerList"></div>
+      <button type="button" class="game-btn btn-primary" id="btnCloseEndings">بازگشت</button>
+    </div>
+  </section>
+
+  <!-- Credits Modal (رایان بردبار) -->
+  <section id="creditsModal" class="screen-overlay modal-backdrop" aria-label="درباره سازنده">
+    <div class="card-panel">
+      <div class="pixel-kicker">✦ شناسنامه و کردیت اثر</div>
+      <div class="credits-hero">
+        <div style="font-size: 12px; color: var(--text-muted);">طراح، ایده‌پرداز و سازنده بازی «یاقوت شب دی»</div>
+        <div class="credits-name">رایان بردبار</div>
+        <div class="credits-en">RAYAN BORDBAR • RUBY OF THE DEY NIGHT</div>
+      </div>
+      <div class="controls-box" style="margin-top:0; margin-bottom:14px;">
+        <div>• <strong>سبک هنری:</strong> پیکسل‌آرت تیره با نورپردازی پویا و بافت‌های برفی/آجری (الهام‌گرفته از Soul Knight)</div>
+        <div>• <strong>المان یلدایی:</strong> انارهای آویزان، دانه‌های یاقوتی، طوفان یاقوت و گذار از شب دی به سحر</div>
+        <div>• <strong>اشعار:</strong> برگزیده و الهام‌گرفته از شاهنامه حکیم ابوالقاسم فردوسی + پایان ویژه ۶ دقیقه‌ای</div>
+        <div>• <strong>صدا:</strong> سینث‌سایزر چندلایه Web Audio با امکان قطع و وصل سریع</div>
+      </div>
+      <button type="button" class="game-btn btn-primary" id="btnCloseCredits">بازگشت</button>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =======================================================================
+         CONSTANTS & PERSIAN NUMBER HELPERS
+         ======================================================================= */
+      const DAWN_TARGET_METERS = 1200;
+      const SIX_MIN_TARGET_SEC = 360.0;
+      const STORAGE_KEYS = {
+        BEST_DIST: 'yaqoot_shab_dey_best_m_v1',
+        ENDINGS: 'yaqoot_shab_dey_endings_v1',
+        MUTED: 'yaqoot_shab_dey_muted_v1'
+      };
+
+      const PERSIAN_DIGITS = ['۰', '١', '٢', '٣', '۴', '۵', '۶', '٧', '٨', '٩'];
+      function toFa(val) {
+        return String(val).replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)]);
+      }
+
+      function formatClockFa(seconds) {
+        const safe = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+        const m = Math.floor(safe / 60);
+        const s = safe % 60;
+        return `${toFa(String(m).padStart(2, '0'))}:${toFa(String(s).padStart(2, '0'))}`;
+      }
+
+      /* =======================================================================
+         SAFE LOCAL STORAGE PERSISTENCE
+         ======================================================================= */
+      function loadBestDistance() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.BEST_DIST);
+          const num = Number(raw);
+          return Number.isFinite(num) && num > 0 ? Math.floor(num) : 0;
+        } catch (_err) {
+          return 0;
+        }
+      }
+
+      function saveBestDistance(meters) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.BEST_DIST, String(Math.floor(meters)));
+        } catch (_err) {
+          // Ignore storage quota / privacy restrictions
+        }
+      }
+
+      function loadUnlockedEndings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.ENDINGS);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+        } catch (_err) {
+          return [];
+        }
+      }
+
+      function persistEnding(id) {
+        const current = new Set(loadUnlockedEndings());
+        current.add(id);
+        const list = Array.from(current);
+        try {
+          localStorage.setItem(STORAGE_KEYS.ENDINGS, JSON.stringify(list));
+        } catch (_err) {
+          // Ignore storage restrictions
+        }
+        return list;
+      }
+
+      function loadMutedPref() {
+        try {
+          return localStorage.getItem(STORAGE_KEYS.MUTED) === '1';
+        } catch (_err) {
+          return false;
+        }
+      }
+
+      function saveMutedPref(isMuted) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.MUTED, isMuted ? '1' : '0');
+        } catch (_err) {
+          // Ignore storage restrictions
+        }
+      }
+
+      /* =======================================================================
+         SHAHNAMEH VERSES & FIVE ENDINGS CATALOG
+         ======================================================================= */
+      const SHAHNAMEH_ARCH_VERSES = [
+        {
+          tag: 'شاهنامه فردوسی • سحر و روشنایی',
+          line: 'چو از تیره شب روز روشن دمید / سپهر از برِ تیره سر برکشید'
+        },
+        {
+          tag: 'شاهنامه فردوسی • نیروی خرد و پایداری',
+          line: 'ز نیرویِ مردی و رایِ بلند / شود کارِ دشوارِ گیتی نژند'
+        },
+        {
+          tag: 'شاهنامه فردوسی • زایش نور مهر',
+          line: 'سحر چون بدمید از کرانِ سپهر / درخشید بر تیره شب نورِ مهر'
+        },
+        {
+          tag: 'شاهنامه فردوسی • امید در دل شب',
+          line: 'مباش ایمن از گردشِ روزگار / که پیوسته دارد به سر کارزار'
+        }
+      ];
+
+      const DIALOGUE_SCRIPT = [
+        {
+          speaker: '🕯️ پیرِ مغان — نگهبان چله',
+          text: 'بلندترین شبِ سال از راه رسید سوارِ جوان... سرمای دی بام‌ها را در بند کشیده و تاریکی می‌خواهد چراغِ مهر را خاموش کند.'
+        },
+        {
+          speaker: '⚔️ سوار یاقوت (تو)',
+          text: 'دانه‌های سرخِ انار را برمی‌دارم و با طوفانِ یاقوت یخ‌ها را می‌شکنم. تا نفس در سینه دارم، راهِ سپیده باز می‌ماند.'
+        },
+        {
+          speaker: '🕯️ پیرِ مغان — نگهبان چله',
+          text: 'چابک باش؛ دو بار بپر، زیرِ طاق‌های کوتاه سر بخور و اگر شش دقیقه کامل در این شبِ دراز پایدار بمانی، پیمانِ چله‌نشین به بار می‌نشیند.'
+        }
+      ];
+
+      const ENDINGS_ORDER = [
+        'SIX_MINUTE_ENDURANCE',
+        'DAWN_TRIUMPH',
+        'RUBY_STORM_LEGEND',
+        'ICE_SHATTER_FALL',
+        'CHASM_SHADOW_FALL'
+      ];
+
+      const ENDINGS = {
+        SIX_MINUTE_ENDURANCE: {
+          id: 'SIX_MINUTE_ENDURANCE',
+          badge: '⏳ پایان ویژه ۶ دقیقه‌ای • ۳۶۰ ثانیه پایداری',
+          isSixMin: true,
+          isVictory: true,
+          title: 'عهدِ چله‌نشین — طلوعِ شش‌دقیقه‌ای',
+          narrative: 'شش دقیقه تمام در بلندترین شب سال و سوزِ چله استوار ماندی؛ پیمانِ تو با روشنایی به ثمر نشست و درفشِ مهر بر فرازِ شب دی درخشید.',
+          source: 'حکیم ابوالقاسم فردوسی — شاهنامه (برآمدن سپیده)',
+          verse: 'سحر چون بدمید از کرانِ سپهر / درخشید بر تیره شب نورِ مهر'
+        },
+        DAWN_TRIUMPH: {
+          id: 'DAWN_TRIUMPH',
+          badge: '🌅 پایان پیروزی • گذر ۱۲۰۰ متری',
+          isSixMin: false,
+          isVictory: true,
+          title: 'تولدِ دوباره مهر',
+          narrative: 'مسیرِ پرپیچ‌وخم بام‌های برفی را به سرانجام رساندی و نخستین زرین‌سپیده شب یلدا بر فراز شهر تابید.',
+          source: 'حکیم ابوالقاسم فردوسی — شاهنامه (آغاز روشنایی)',
+          verse: 'چو از تیره شب روز روشن دمید / سپهر از برِ تیره سر برکشید'
+        },
+        RUBY_STORM_LEGEND: {
+          id: 'RUBY_STORM_LEGEND',
+          badge: '🔥 پایان اسطوره‌ای • شکوه یاقوت',
+          isSixMin: false,
+          isVictory: true,
+          title: 'شراره سرخِ چله',
+          narrative: 'با زنجیره یاقوت‌ها و گذرهای لب‌تیغ، قلبِ یخبندان را شکافتی و پیش از سپیده، نامِ خود را در تاریخ شب دی جاودانه کردی.',
+          source: 'حکیم ابوالقاسم فردوسی — شاهنامه (فر و مردی)',
+          verse: 'ز نیرویِ مردی و رایِ بلند / شود کارِ دشوارِ گیتی نژند'
+        },
+        ICE_SHATTER_FALL: {
+          id: 'ICE_SHATTER_FALL',
+          badge: '❄️ پایان شکست در سرما • برخورد با یخ',
+          isSixMin: false,
+          isVictory: false,
+          title: 'اسارت در بلورِ دی',
+          narrative: 'قندیل‌های یخیِ شب چله راهت را سد کردند، اما اخگرِ انار در دلت خاموش نشد؛ هر لغزش، آزمونی برای اوجِ دوباره است.',
+          source: 'حکیم ابوالقاسم فردوسی — شاهنامه (سرمای دی)',
+          verse: 'ز نیرویِ سرمایِ دی ماهِ سخت / بلرزید بر کوهساران درخت'
+        },
+        CHASM_SHADOW_FALL: {
+          id: 'CHASM_SHADOW_FALL',
+          badge: '🌑 پایان شکست در ژرفا • سقوط میان بام‌ها',
+          isSixMin: false,
+          isVictory: false,
+          title: 'فراز و فرودِ شبِ دراز',
+          narrative: 'در میان شکاف بام‌ها و بادِ سردِ دی گام خطا رفت، اما رسم سپنج چنین است: پس از هر فرود، دوباره می‌توان برخاست.',
+          source: 'حکیم ابوالقاسم فردوسی — شاهنامه (رسم روزگار)',
+          verse: 'چنین است رسم سرای سپنج / گهی ناز و نوش و گهی درد و رنج'
+        }
+      };
+
+      /* =======================================================================
+         SAFE WEB AUDIO SYNTHESIZER (USER-GESTURE GATED, ZERO CRASHES)
+         ======================================================================= */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.windGain = null;
+          this.windFilter = null;
+          this.muted = loadMutedPref();
+          this.melodyTimer = null;
+          this.stepIdx = 0;
+        }
+
+        unlock() {
+          if (this.muted) return;
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return;
+              this.ctx = new AudioCtx();
+
+              this.masterGain = this.ctx.createGain();
+              this.masterGain.gain.value = 0.26;
+              this.masterGain.connect(this.ctx.destination);
+
+              // Subtle winter wind noise loop
+              const bufferSize = this.ctx.sampleRate * 2;
+              const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+              const data = noiseBuffer.getChannelData(0);
+              let lastOut = 0;
+              for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                data[i] = (lastOut + 0.03 * white) / 1.03;
+                lastOut = data[i];
+                data[i] *= 2.4;
+              }
+
+              const noiseSource = this.ctx.createBufferSource();
+              noiseSource.buffer = noiseBuffer;
+              noiseSource.loop = true;
+
+              this.windFilter = this.ctx.createBiquadFilter();
+              this.windFilter.type = 'bandpass';
+              this.windFilter.frequency.value = 340;
+              this.windFilter.Q.value = 1.6;
+
+              this.windGain = this.ctx.createGain();
+              this.windGain.gain.value = 0.04;
+
+              noiseSource.connect(this.windFilter);
+              this.windFilter.connect(this.windGain);
+              this.windGain.connect(this.masterGain);
+              noiseSource.start();
+            }
+
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            this.ensureAmbientLoop();
+          } catch (_err) {
+            // Audio unavailable
+          }
+        }
+
+        setMuted(flag) {
+          this.muted = Boolean(flag);
+          saveMutedPref(this.muted);
+          try {
+            if (this.masterGain && this.ctx) {
+              this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.26, this.ctx.currentTime, 0.04);
+            }
+          } catch (_err) {
+            // Ignore
+          }
+          if (!this.muted) {
+            this.unlock();
+          }
+        }
+
+        toggleMute() {
+          this.setMuted(!this.muted);
+          return this.muted;
+        }
+
+        ensureAmbientLoop() {
+          if (this.melodyTimer) return;
+          // Iranian modal-inspired plucked notes (D / Eb / F# / G / A / Bb / C / D)
+          const scale = [146.83, 155.56, 196.0, 220.0, 233.08, 293.66, 311.13, 392.0];
+          const pattern = [0, 3, 4, 2, 0, 5, 4, 3];
+          this.melodyTimer = window.setInterval(() => {
+            if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+            if (appState.mode !== 'PLAYING') return;
+            try {
+              const now = this.ctx.currentTime;
+              const freq = scale[pattern[this.stepIdx % pattern.length]];
+              this.stepIdx++;
+
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now);
+
+              gain.gain.setValueAtTime(0.0001, now);
+              gain.gain.linearRampToValueAtTime(0.055, now + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+              osc.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(now);
+              osc.stop(now + 0.38);
+            } catch (_err) {
+              // Ignore
+            }
+          }, 420);
+        }
+
+        updateWindSpeed(speedRatio) {
+          if (!this.ctx || !this.windFilter || !this.windGain || this.muted) return;
+          try {
+            const clamped = Math.max(0, Math.min(1, speedRatio));
+            const now = this.ctx.currentTime;
+            this.windFilter.frequency.setTargetAtTime(280 + clamped * 520, now, 0.1);
+            this.windGain.gain.setTargetAtTime(0.03 + clamped * 0.06, now, 0.1);
+          } catch (_err) {
+            // Ignore
+          }
+        }
+
+        playJump(isDouble) {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = isDouble ? 'sine' : 'triangle';
+            const startFreq = isDouble ? 330 : 220;
+            const endFreq = isDouble ? 620 : 430;
+            osc.frequency.setValueAtTime(startFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.14);
+
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.16);
+          } catch (_err) {
+            // Ignore
+          }
+        }
+
+        playSlide() {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(85, now + 0.15);
+
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(650, now);
+
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+
+            osc.connect(lp);
+            lp.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.17);
+          } catch (_err) {
+            // Ignore
+          }
+        }
+
+        playRuby(combo) {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+          try {
+            const now = this.ctx.currentTime;
+            const boost = Math.min(combo, 12) * 28;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520 + boost, now);
+            osc.frequency.exponentialRampToValueAtTime(880 + boost, now + 0.09);
+
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          } catch (_err) {
+            // Ignore
+          }
+        }
+
+        playStormActivate() {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+          try {
+            const now = this.ctx.currentTime;
+            [293.66, 440, 587.33].forEach((freq, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now + idx * 0.04);
+              gain.gain.setValueAtTime(0.11, now + idx * 0.04);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.04 + 0.35);
+              osc.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(now + idx * 0.04);
+              osc.stop(now + idx * 0.04 + 0.36);
+            });
+          } catch (_err) {
+            // Ignore
+          }
+        }
+
+        playIceShatter() {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(940, now);
+            osc.frequency.exponentialRampToValueAtTime(240, now + 0.12);
+
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          } catch (_err) {
+            // Ignore
+          }
+        }
+
+        playEnding(isVictory) {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+          try {
+            const now = this.ctx.currentTime;
+            const notes = isVictory
+              ? [293.66, 369.99, 440, 587.33]
+              : [293.66, 261.63, 220, 146.83];
+            notes.forEach((f, i) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = isVictory ? 'triangle' : 'sawtooth';
+              osc.frequency.setValueAtTime(f, now + i * 0.11);
+
+              gain.gain.setValueAtTime(0.11, now + i * 0.11);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.42);
+
+              osc.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(now + i * 0.11);
+              osc.stop(now + i * 0.11 + 0.44);
+            });
+          } catch (_err) {
+            // Ignore
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* =======================================================================
+         DOM REFERENCES & SAFE UI CONTROLLER
+         ======================================================================= */
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const screens = {
+        MENU: document.getElementById('menuScreen'),
+        DIALOGUE: document.getElementById('dialogueScreen'),
+        PAUSED: document.getElementById('pauseScreen'),
+        ENDED: document.getElementById('endingScreen'),
+        ENDINGS_MODAL: document.getElementById('endingsModal'),
+        CREDITS_MODAL: document.getElementById('creditsModal')
+      };
+
+      const hudLayer = document.getElementById('hudLayer');
+      const hudDistance = document.getElementById('hudDistance');
+      const hudTimer = document.getElementById('hudTimer');
+      const hudRubies = document.getElementById('hudRubies');
+      const hudComboChip = document.getElementById('hudComboChip');
+      const hudCombo = document.getElementById('hudCombo');
+      const rubyBarFill = document.getElementById('rubyBarFill');
+      const rubyBarLabel = document.getElementById('rubyBarLabel');
+      const dawnBarFill = document.getElementById('dawnBarFill');
+      const dawnBarLabel = document.getElementById('dawnBarLabel');
+      const poetryBanner = document.getElementById('poetryBanner');
+      const poetryTag = document.getElementById('poetryTag');
+      const poetryLine = document.getElementById('poetryLine');
+      const btnMuteHud = document.getElementById('btnMuteHud');
+
+      /* =======================================================================
+         GAME STATE MACHINE (SINGLE SOURCE OF TRUTH)
+         Modes: 'MENU' | 'DIALOGUE' | 'PLAYING' | 'PAUSED' | 'ENDED'
+         ======================================================================= */
+      const appState = {
+        mode: 'MENU',
+        modalBefore: null,
+        distance: 0,
+        playTimeSec: 0,
+        bestDistance: loadBestDistance(),
+        unlockedEndings: loadUnlockedEndings(),
+        rubies: 0,
+        combo: 1,
+        maxCombo: 1,
+        comboTimer: 0,
+        closeCalls: 0,
+        stormCharge: 0,
+        stormActive: false,
+        stormTimer: 0,
+        speed: 360,
+        worldTime: 0,
+        shakeTimer: 0,
+        shakePower: 0,
+        hitstopTimer: 0,
+        dialogueIndex: 0,
+        poetryTimer: 0,
+        nextArchDistance: 210,
+        archIndex: 0
+      };
+
+      // Soul Knight-inspired compact hero state
+      const hero = {
+        x: 130,
+        y: 300,
+        w: 36,
+        h: 44,
+        baseH: 44,
+        slideH: 24,
+        vy: 0,
+        onGround: true,
+        jumpsLeft: 2,
+        sliding: false,
+        slideTimer: 0,
+        scaleX: 1,
+        scaleY: 1,
+        runCycle: 0,
+        scarfPoints: []
+      };
+
+      let viewW = 1280;
+      let viewH = 720;
+      let dpr = 1;
+
+      let platforms = [];
+      let rubiesList = [];
+      let pomegranatesList = [];
+      let obstaclesList = [];
+      let archesList = [];
+      let particles = [];
+      let shockwaves = [];
+      let snowFlakes = [];
+      let lanterns = [];
+      let poetryHideTimeout = null;
+
+      /* =======================================================================
+         CANVAS RESIZE & ENVIRONMENT SETUP
+         ======================================================================= */
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = Math.max(320, window.innerWidth);
+        viewH = Math.max(360, window.innerHeight);
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        hero.x = Math.max(76, Math.min(210, Math.floor(viewW * 0.16)));
+
+        if (snowFlakes.length === 0) {
+          const count = viewW < 600 ? 48 : 85;
+          for (let i = 0; i < count; i++) {
+            snowFlakes.push({
+              x: Math.random() * viewW,
+              y: Math.random() * viewH,
+              size: Math.random() < 0.35 ? 3 : 2,
+              vy: 42 + Math.random() * 68,
+              vx: -28 - Math.random() * 36,
+              alpha: 0.35 + Math.random() * 0.55
+            });
+          }
+        }
+
+        if (lanterns.length === 0) {
+          for (let i = 0; i < 6; i++) {
+            lanterns.push({
+              x: (viewW / 5) * i + 60,
+              y: 56 + (i % 2) * 28,
+              phase: i * 1.15,
+              swayAmp: 0.08 + (i % 3) * 0.03
+            });
+          }
+        }
+
+        if (platforms.length === 0) {
+          buildInitialScene();
+        }
+      }
+
+      function getBaseFloorY() {
+        return Math.floor(viewH * 0.74);
+      }
+
+      function buildInitialScene() {
+        platforms = [];
+        rubiesList = [];
+        pomegranatesList = [];
+        obstaclesList = [];
+        archesList = [];
+        particles = [];
+        shockwaves = [];
+
+        const floorY = getBaseFloorY();
+        const startPlat = {
+          x: 0,
+          y: floorY,
+          w: Math.max(960, viewW + 320),
+          h: viewH - floorY + 80,
+          hasSnow: true
+        };
+        platforms.push(startPlat);
+
+        hero.y = startPlat.y - hero.h;
+        hero.vy = 0;
+        hero.onGround = true;
+        hero.jumpsLeft = 2;
+        hero.sliding = false;
+        hero.slideTimer = 0;
+        hero.scaleX = 1;
+        hero.scaleY = 1;
+        hero.scarfPoints = Array.from({ length: 7 }, (_, idx) => ({
+          x: hero.x - idx * 7,
+          y: hero.y + 16
+        }));
+
+        // Populate initial rubies & hanging pomegranates so the start screen is alive
+        for (let x = hero.x + 150; x < startPlat.w - 120; x += 72) {
+          const arcY = floorY - 34 - Math.sin((x / 90) * Math.PI) * 34;
+          rubiesList.push({
+            x,
+            y: arcY,
+            r: 8,
+            collected: false,
+            bobPhase: x * 0.03
+          });
+        }
+
+        pomegranatesList.push({
+          x: hero.x + 290,
+          y: floorY - 96,
+          r: 13,
+          collected: false,
+          swing: 0
+        });
+
+        // Extend ahead
+        extendWorld(viewW + 900);
+      }
+
+      function getFurthestPlatformRight() {
+        let maxRight = 0;
+        for (let i = 0; i < platforms.length; i++) {
+          const right = platforms[i].x + platforms[i].w;
+          if (right > maxRight) maxRight = right;
+        }
+        return maxRight;
+      }
+
+      function extendWorld(targetRight) {
+        const floorY = getBaseFloorY();
+        let cursorX = getFurthestPlatformRight();
+        const isPlay = appState.mode === 'PLAYING';
+
+        while (cursorX < targetRight) {
+          const gap = isPlay ? (85 + Math.random() * 78) : 95;
+          const platW = 280 + Math.random() * 260;
+          const heightOffset = isPlay
+            ? Math.max(-72, Math.min(48, (Math.random() - 0.52) * 86))
+            : (Math.random() - 0.5) * 34;
+          const platY = Math.max(Math.floor(viewH * 0.46), Math.min(viewH - 120, floorY + heightOffset));
+
+          const plat = {
+            x: cursorX + gap,
+            y: platY,
+            w: platW,
+            h: viewH - platY + 120,
+            hasSnow: true
+          };
+          platforms.push(plat);
+
+          // Ruby arc along the rooftop
+          const rubyCount = 3 + Math.floor(Math.random() * 4);
+          const span = Math.min(plat.w - 110, rubyCount * 56);
+          const startX = plat.x + 65;
+          for (let i = 0; i < rubyCount; i++) {
+            const rx = startX + (rubyCount > 1 ? (span / (rubyCount - 1)) * i : 0);
+            const ry = plat.y - 28 - Math.sin((i / Math.max(1, rubyCount - 1)) * Math.PI) * 34;
+            rubiesList.push({
+              x: rx,
+              y: ry,
+              r: 8,
+              collected: false,
+              bobPhase: rx * 0.025
+            });
+          }
+
+          // Hanging pomegranate charm every couple of platforms
+          if (Math.random() < 0.48) {
+            pomegranatesList.push({
+              x: plat.x + plat.w * 0.55,
+              y: plat.y - 98,
+              r: 13,
+              collected: false,
+              swing: Math.random() * Math.PI * 2
+            });
+          }
+
+          // Obstacles only spawn past a safe grace distance during active gameplay
+          if (isPlay && appState.distance > 18 && plat.w > 300) {
+            const roll = Math.random();
+            if (roll < 0.42) {
+              // Frost crystal spike on rooftop
+              obstaclesList.push({
+                type: 'ICE_SPIKE',
+                x: plat.x + plat.w * 0.52,
+                y: plat.y - 34,
+                w: 26,
+                h: 34,
+                shattered: false,
+                nearMissed: false
+              });
+            } else if (roll < 0.72) {
+              // Low hanging icicle arch (requires sliding beneath)
+              obstaclesList.push({
+                type: 'LOW_ICICLE',
+                x: plat.x + plat.w * 0.48,
+                y: plat.y - 78,
+                w: 44,
+                h: 44,
+                shattered: false,
+                nearMissed: false
+              });
+            }
+          }
+
+          cursorX = plat.x + plat.w;
+        }
+      }
+
+      /* =======================================================================
+         SCREEN & HUD SYNCHRONIZATION
+         ======================================================================= */
+      function setMode(nextMode) {
+        appState.mode = nextMode;
+
+        Object.values(screens).forEach((el) => el.classList.remove('active'));
+        hudLayer.classList.remove('active');
+
+        if (nextMode === 'MENU') {
+          screens.MENU.classList.add('active');
+          refreshMenuUI();
+        } else if (nextMode === 'DIALOGUE') {
+          screens.DIALOGUE.classList.add('active');
+          renderDialogueStep();
+        } else if (nextMode === 'PLAYING') {
+          hudLayer.classList.add('active');
+          updateHUD();
+        } else if (nextMode === 'PAUSED') {
+          hudLayer.classList.add('active');
+          screens.PAUSED.classList.add('active');
+        } else if (nextMode === 'ENDED') {
+          screens.ENDED.classList.add('active');
+        }
+      }
+
+      function openSubModal(modalEl) {
+        if (!modalEl) return;
+        appState.modalBefore = appState.mode;
+        Object.values(screens).forEach((el) => el.classList.remove('active'));
+        if (modalEl === screens.ENDINGS_MODAL) {
+          renderEndingsList();
+        }
+        modalEl.classList.add('active');
+      }
+
+      function closeSubModal() {
+        const targetMode = appState.modalBefore || 'MENU';
+        appState.modalBefore = null;
+        setMode(targetMode);
+      }
+
+      function refreshMenuUI() {
+        const bestEl = document.getElementById('menuBestDist');
+        const countEl = document.getElementById('menuEndingsCount');
+        const soundEl = document.getElementById('menuSoundStatus');
+
+        if (bestEl) bestEl.textContent = `بهترین رکورد: ${toFa(appState.bestDistance)} متر`;
+        if (countEl) countEl.textContent = `${toFa(appState.unlockedEndings.length)}/${toFa(ENDINGS_ORDER.length)}`;
+        if (soundEl) soundEl.textContent = sound.muted ? 'صدا: خاموش' : 'صدا: فعال';
+        if (btnMuteHud) btnMuteHud.textContent = sound.muted ? '🔇' : '🔊';
+      }
+
+      function renderDialogueStep() {
+        const step = DIALOGUE_SCRIPT[appState.dialogueIndex] || DIALOGUE_SCRIPT[0];
+        const speakerEl = document.getElementById('dialogueSpeaker');
+        const textEl = document.getElementById('dialogueText');
+        const nextBtn = document.getElementById('btnNextDialogue');
+
+        if (speakerEl) speakerEl.textContent = step.speaker;
+        if (textEl) textEl.textContent = step.text;
+        if (nextBtn) {
+          nextBtn.textContent = appState.dialogueIndex >= DIALOGUE_SCRIPT.length - 1
+            ? 'آغاز حرکت به سوی سپیده ⚔️'
+            : 'ادامه ←';
+        }
+      }
+
+      function renderEndingsList() {
+        const listEl = document.getElementById('endingsTrackerList');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+
+        ENDINGS_ORDER.forEach((key) => {
+          const item = ENDINGS[key];
+          const unlocked = appState.unlockedEndings.includes(item.id);
+          const row = document.createElement('div');
+          row.className = `ending-item${unlocked ? ' unlocked' : ''}`;
+
+          const head = document.createElement('div');
+          head.className = 'ending-item-head';
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = `${unlocked ? '✦' : '🔒'} ${item.title}`;
+          titleSpan.style.color = unlocked ? 'var(--gold-bright)' : 'var(--text-muted)';
+
+          const tagSpan = document.createElement('span');
+          tagSpan.style.fontSize = '11px';
+          tagSpan.style.color = item.isSixMin ? '#fef08a' : 'var(--ruby-soft)';
+          tagSpan.textContent = unlocked ? 'باز شده' : 'کشف‌نشده';
+
+          head.appendChild(titleSpan);
+          head.appendChild(tagSpan);
+
+          const sub = document.createElement('div');
+          sub.className = 'ending-item-sub';
+          sub.textContent = unlocked ? `${item.badge} — «${item.verse}»` : item.badge;
+
+          row.appendChild(head);
+          row.appendChild(sub);
+          listEl.appendChild(row);
+        });
+      }
+
+      function showPoetryBanner(tag, line, durationMs = 4200) {
+        if (!poetryBanner || !poetryTag || !poetryLine) return;
+        poetryTag.textContent = tag;
+        poetryLine.textContent = line;
+        poetryBanner.classList.add('visible');
+        if (poetryHideTimeout) {
+          window.clearTimeout(poetryHideTimeout);
+        }
+        poetryHideTimeout = window.setTimeout(() => {
+          poetryBanner.classList.remove('visible');
+        }, durationMs);
+      }
+
+      function updateHUD() {
+        if (hudDistance) hudDistance.textContent = `${toFa(Math.floor(appState.distance))} متر`;
+        if (hudTimer) hudTimer.textContent = `${formatClockFa(appState.playTimeSec)} / ۰۶:۰۰`;
+        if (hudRubies) hudRubies.textContent = toFa(appState.rubies);
+
+        if (hudComboChip && hudCombo) {
+          if (appState.combo > 1) {
+            hudComboChip.classList.add('visible');
+            hudCombo.textContent = `x${toFa(appState.combo)}`;
+          } else {
+            hudComboChip.classList.remove('visible');
+          }
+        }
+
+        const stormPct = appState.stormActive
+          ? Math.max(0, Math.min(100, (appState.stormTimer / 5.5) * 100))
+          : Math.max(0, Math.min(100, appState.stormCharge));
+
+        if (rubyBarFill) {
+          rubyBarFill.style.width = `${stormPct}%`;
+          rubyBarFill.classList.toggle('storm-active', appState.stormActive);
+        }
+        if (rubyBarLabel) {
+          rubyBarLabel.textContent = appState.stormActive
+            ? `🔥 طوفان یاقوت فعال (${toFa(appState.stormTimer.toFixed(1))}s)`
+            : `طوفان یاقوت: ${toFa(Math.floor(stormPct))}٪`;
+        }
+
+        const dawnPct = Math.max(0, Math.min(100, (appState.distance / DAWN_TARGET_METERS) * 100));
+        if (dawnBarFill) {
+          dawnBarFill.style.width = `${dawnPct}%`;
+        }
+        if (dawnBarLabel) {
+          dawnBarLabel.textContent = `تا سپیده یلدا: ${toFa(Math.floor(appState.distance))} / ${toFa(DAWN_TARGET_METERS)} متر`;
+        }
+      }
+
+      /* =======================================================================
+         GAMEPLAY LIFECYCLE & ENDING RESOLUTION
+         ======================================================================= */
+      function resetRunState() {
+        appState.distance = 0;
+        appState.playTimeSec = 0;
+        appState.rubies = 0;
+        appState.combo = 1;
+        appState.maxCombo = 1;
+        appState.comboTimer = 0;
+        appState.closeCalls = 0;
+        appState.stormCharge = 0;
+        appState.stormActive = false;
+        appState.stormTimer = 0;
+        appState.speed = viewW < 600 ? 320 : 370;
+        appState.shakeTimer = 0;
+        appState.shakePower = 0;
+        appState.hitstopTimer = 0;
+        appState.nextArchDistance = 180;
+        appState.archIndex = 0;
+
+        if (poetryHideTimeout) {
+          window.clearTimeout(poetryHideTimeout);
+          poetryHideTimeout = null;
+        }
+        if (poetryBanner) {
+          poetryBanner.classList.remove('visible');
+        }
+
+        buildInitialScene();
+        updateHUD();
+      }
+
+      function startGameplayDirect() {
+        sound.unlock();
+        resetRunState();
+        setMode('PLAYING');
+        showPoetryBanner('آغاز شب چله', 'به نامِ روشناییِ شب یلدا؛ یاقوت‌ها را گرد آور و یخ‌ها را بشکن!', 3200);
+      }
+
+      function openStoryDialogue() {
+        sound.unlock();
+        appState.dialogueIndex = 0;
+        setMode('DIALOGUE');
+      }
+
+      function triggerEnding(endingId) {
+        if (appState.mode === 'ENDED') return;
+        const cfg = ENDINGS[endingId] || ENDINGS.ICE_SHATTER_FALL;
+
+        appState.unlockedEndings = persistEnding(cfg.id);
+        const finalDist = Math.floor(appState.distance);
+        if (finalDist > appState.bestDistance) {
+          appState.bestDistance = finalDist;
+          saveBestDistance(finalDist);
+        }
+
+        sound.playEnding(cfg.isVictory);
+        setMode('ENDED');
+
+        const badgeEl = document.getElementById('endingBadge');
+        const titleEl = document.getElementById('endingTitle');
+        const storyEl = document.getElementById('endingNarrative');
+        const distEl = document.getElementById('endStatDist');
+        const timeEl = document.getElementById('endStatTime');
+        const rubiesEl = document.getElementById('endStatRubies');
+        const skillEl = document.getElementById('endStatSkill');
+        const poemSrcEl = document.getElementById('endingPoemSource');
+        const poemVerseEl = document.getElementById('endingPoemVerse');
+        const progEl = document.getElementById('endingUnlockedProgress');
+
+        if (badgeEl) {
+          badgeEl.textContent = cfg.badge;
+          badgeEl.className = cfg.isSixMin ? 'ending-badge six-min' : 'ending-badge';
+        }
+        if (titleEl) titleEl.textContent = cfg.title;
+        if (storyEl) storyEl.textContent = cfg.narrative;
+        if (distEl) distEl.textContent = `${toFa(finalDist)} متر`;
+        if (timeEl) timeEl.textContent = formatClockFa(appState.playTimeSec);
+        if (rubiesEl) rubiesEl.textContent = toFa(appState.rubies);
+        if (skillEl) skillEl.textContent = `${toFa(appState.closeCalls)} / x${toFa(appState.maxCombo)}`;
+        if (poemSrcEl) poemSrcEl.textContent = cfg.source;
+        if (poemVerseEl) poemVerseEl.textContent = cfg.verse;
+        if (progEl) {
+          progEl.textContent = `پایان‌بندی‌های بازشده: ${toFa(appState.unlockedEndings.length)} از ${toFa(ENDINGS_ORDER.length)}`;
+        }
+      }
+
+      /* =======================================================================
+         PLAYER ACTIONS (JUMP, DOUBLE JUMP, SLIDE / FAST DIVE)
+         ======================================================================= */
+      function performJump() {
+        if (appState.mode !== 'PLAYING') return;
+        sound.unlock();
+
+        if (hero.sliding) {
+          hero.sliding = false;
+          hero.slideTimer = 0;
+          hero.y -= (hero.baseH - hero.slideH);
+          hero.h = hero.baseH;
+        }
+
+        if (hero.jumpsLeft > 0) {
+          const isDouble = !hero.onGround && hero.jumpsLeft === 1;
+          hero.vy = isDouble ? -540 : -595;
+          hero.onGround = false;
+          hero.jumpsLeft -= 1;
+          hero.scaleX = 0.82;
+          hero.scaleY = 1.22;
+
+          spawnParticles(hero.x + hero.w * 0.5, hero.y + hero.h, isDouble ? '#fde68a' : '#f8fafc', 9, 0.8);
+          if (isDouble) {
+            spawnShockwave(hero.x + hero.w * 0.5, hero.y + hero.h * 0.7, '#e6194b', 44);
+          }
+          sound.playJump(isDouble);
+        }
+      }
+
+      function performSlide() {
+        if (appState.mode !== 'PLAYING') return;
+        sound.unlock();
+
+        if (!hero.onGround) {
+          // Fast dive in mid-air
+          hero.vy = Math.max(hero.vy + 460, 680);
+          hero.scaleX = 1.24;
+          hero.scaleY = 0.78;
+        }
+
+        if (!hero.sliding) {
+          const prevBottom = hero.y + hero.h;
+          hero.sliding = true;
+          hero.slideTimer = 0.56;
+          hero.h = hero.slideH;
+          hero.y = prevBottom - hero.h;
+          hero.scaleX = 1.22;
+          hero.scaleY = 0.78;
+          spawnParticles(hero.x + hero.w * 0.5, hero.y + hero.h, '#e2e8f0', 7, 0.65);
+          sound.playSlide();
+        } else {
+          hero.slideTimer = Math.max(hero.slideTimer, 0.42);
+        }
+      }
+
+      /* =======================================================================
+         PARTICLES & SHOCKWAVES
+         ======================================================================= */
+      function spawnParticles(x, y, color, count, powerScale = 1) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = (65 + Math.random() * 195) * powerScale;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 55,
+            size: Math.random() < 0.45 ? 4 : 3,
+            color,
+            life: 0.35 + Math.random() * 0.3,
+            maxLife: 0.65
+          });
+        }
+      }
+
+      function spawnShockwave(x, y, color, maxRadius) {
+        shockwaves.push({
+          x,
+          y,
+          radius: 8,
+          maxRadius,
+          color,
+          life: 0.32,
+          maxLife: 0.32
+        });
+      }
+
+      /* =======================================================================
+         SIMULATION UPDATE (FIXED DT CLAMPING, ZERO LEAKS)
+         ======================================================================= */
+      function updateSimulation(dt) {
+        appState.worldTime += dt;
+
+        // Ambient snow always falls smoothly across MENU, PLAYING, and ENDED
+        const windFactor = appState.mode === 'PLAYING' ? appState.speed * 0.22 : 24;
+        for (let i = 0; i < snowFlakes.length; i++) {
+          const flake = snowFlakes[i];
+          flake.x += (flake.vx - windFactor) * dt;
+          flake.y += flake.vy * dt;
+          if (flake.x < -12) flake.x = viewW + 12;
+          if (flake.y > viewH + 12) {
+            flake.y = -12;
+            flake.x = Math.random() * viewW;
+          }
+        }
+
+        // Update hero scarf trail in MENU and PLAYING
+        if (appState.mode === 'MENU' || appState.mode === 'PLAYING') {
+          const anchorX = hero.x + 10;
+          const anchorY = hero.y + (hero.sliding ? 11 : 17);
+          if (hero.scarfPoints.length > 0) {
+            hero.scarfPoints[0].x = anchorX;
+            hero.scarfPoints[0].y = anchorY;
+            for (let i = 1; i < hero.scarfPoints.length; i++) {
+              const prev = hero.scarfPoints[i - 1];
+              const curr = hero.scarfPoints[i];
+              const targetX = prev.x - (appState.mode === 'PLAYING' ? 7.5 : 5.5);
+              const waveY = Math.sin(appState.worldTime * 11 + i * 0.85) * (appState.mode === 'PLAYING' ? 2.6 : 1.8);
+              const targetY = prev.y + waveY;
+              curr.x += (targetX - curr.x) * Math.min(1, dt * 24);
+              curr.y += (targetY - curr.y) * Math.min(1, dt * 20);
+            }
+          }
+        }
+
+        // Gentle idle breathing animation on MENU
+        if (appState.mode === 'MENU') {
+          hero.runCycle += dt * 4.5;
+          hero.scaleX += (1 - hero.scaleX) * Math.min(1, dt * 12);
+          hero.scaleY += (1 - hero.scaleY) * Math.min(1, dt * 12);
+          return;
+        }
+
+        if (appState.mode !== 'PLAYING') {
+          return;
+        }
+
+        if (appState.hitstopTimer > 0) {
+          appState.hitstopTimer = Math.max(0, appState.hitstopTimer - dt);
+          return;
+        }
+
+        if (appState.shakeTimer > 0) {
+          appState.shakeTimer = Math.max(0, appState.shakeTimer - dt);
+        }
+
+        // Exact active play time (strictly incremented only during PLAYING)
+        appState.playTimeSec += dt;
+        if (appState.playTimeSec >= SIX_MIN_TARGET_SEC) {
+          appState.playTimeSec = SIX_MIN_TARGET_SEC;
+          spawnShockwave(hero.x + hero.w * 0.5, hero.y + hero.h * 0.5, '#fde68a', 170);
+          spawnShockwave(hero.x + hero.w * 0.5, hero.y + hero.h * 0.5, '#e6194b', 120);
+          spawnParticles(hero.x + hero.w * 0.5, hero.y + hero.h * 0.5, '#fde68a', 34, 1.6);
+          triggerEnding('SIX_MINUTE_ENDURANCE');
+          return;
+        }
+
+        // Smooth squash & stretch recovery
+        hero.scaleX += (1 - hero.scaleX) * Math.min(1, dt * 14);
+        hero.scaleY += (1 - hero.scaleY) * Math.min(1, dt * 14);
+
+        // Ruby Storm timer
+        if (appState.stormActive) {
+          appState.stormTimer -= dt;
+          if (Math.random() < 0.65) {
+            spawnParticles(hero.x + 8, hero.y + hero.h * 0.5, '#fbbf24', 2, 0.7);
+          }
+          if (appState.stormTimer <= 0) {
+            appState.stormActive = false;
+            appState.stormTimer = 0;
+            appState.stormCharge = 0;
+          }
+        }
+
+        // Combo decay timer
+        if (appState.combo > 1) {
+          appState.comboTimer -= dt;
+          if (appState.comboTimer <= 0) {
+            appState.combo = 1;
+            appState.comboTimer = 0;
+          }
+        }
+
+        // Forward movement & distance
+        const basePace = (viewW < 600 ? 320 : 370) + Math.min(340, appState.distance * 0.24);
+        appState.speed = appState.stormActive ? basePace * 1.28 : basePace;
+        sound.updateWindSpeed((appState.speed - 310) / 460);
+
+        const moveX = appState.speed * dt;
+        appState.distance += moveX * 0.045;
+
+        // Spawn Shahnameh light arches at distance milestones
+        if (appState.distance >= appState.nextArchDistance) {
+          const verseObj = SHAHNAMEH_ARCH_VERSES[appState.archIndex % SHAHNAMEH_ARCH_VERSES.length];
+          appState.archIndex++;
+          appState.nextArchDistance += 230;
+          const plat = platforms.find((p) => p.x + p.w > viewW + 60) || platforms[platforms.length - 1];
+          if (plat) {
+            archesList.push({
+              x: Math.max(viewW + 80, plat.x + 90),
+              groundY: plat.y,
+              triggered: false,
+              verseObj
+            });
+          }
+        }
+
+        // Victory check at 1200m
+        if (appState.distance >= DAWN_TARGET_METERS) {
+          appState.distance = DAWN_TARGET_METERS;
+          const isLegend = appState.maxCombo >= 7 || appState.closeCalls >= 6;
+          triggerEnding(isLegend ? 'RUBY_STORM_LEGEND' : 'DAWN_TRIUMPH');
+          return;
+        }
+
+        // Slide duration handling
+        if (hero.sliding) {
+          hero.slideTimer -= dt;
+          if (hero.slideTimer <= 0) {
+            const bottom = hero.y + hero.h;
+            hero.sliding = false;
+            hero.h = hero.baseH;
+            hero.y = bottom - hero.h;
+          }
+        }
+
+        // Vertical physics & platform collision
+        const prevBottom = hero.y + hero.h;
+        hero.vy += 1560 * dt;
+        hero.y += hero.vy * dt;
+
+        let landedThisFrame = false;
+        if (hero.vy >= 0) {
+          for (let i = 0; i < platforms.length; i++) {
+            const p = platforms[i];
+            const withinX = hero.x + hero.w * 0.78 > p.x && hero.x + hero.w * 0.22 < p.x + p.w;
+            const newBottom = hero.y + hero.h;
+            if (withinX && prevBottom <= p.y + 18 && newBottom >= p.y) {
+              if (!hero.onGround && hero.vy > 220) {
+                hero.scaleX = 1.2;
+                hero.scaleY = 0.8;
+                spawnParticles(hero.x + hero.w * 0.5, p.y, '#e2e8f0', 6, 0.6);
+              }
+              hero.y = p.y - hero.h;
+              hero.vy = 0;
+              hero.onGround = true;
+              hero.jumpsLeft = 2;
+              landedThisFrame = true;
+              break;
+            }
+          }
+        }
+        if (!landedThisFrame) {
+          hero.onGround = false;
+        }
+
+        if (hero.onGround && !hero.sliding) {
+          hero.runCycle += dt * (appState.speed * 0.036);
+        }
+
+        // Scroll world entities left
+        for (let i = 0; i < platforms.length; i++) platforms[i].x -= moveX;
+        for (let i = 0; i < rubiesList.length; i++) rubiesList[i].x -= moveX;
+        for (let i = 0; i < pomegranatesList.length; i++) pomegranatesList[i].x -= moveX;
+        for (let i = 0; i < obstaclesList.length; i++) obstaclesList[i].x -= moveX;
+        for (let i = 0; i < archesList.length; i++) archesList[i].x -= moveX;
+
+        // Collect ruby seeds
+        const hCx = hero.x + hero.w * 0.5;
+        const hCy = hero.y + hero.h * 0.5;
+        for (let i = 0; i < rubiesList.length; i++) {
+          const r = rubiesList[i];
+          if (r.collected) continue;
+          const dx = hCx - r.x;
+          const dy = hCy - r.y;
+          if (dx * dx + dy * dy <= (r.r + 24) * (r.r + 24)) {
+            r.collected = true;
+            appState.rubies += 1;
+            appState.combo = Math.min(15, appState.combo + 1);
+            appState.maxCombo = Math.max(appState.maxCombo, appState.combo);
+            appState.comboTimer = 3.2;
+
+            if (!appState.stormActive) {
+              appState.stormCharge = Math.min(100, appState.stormCharge + 7.5);
+              if (appState.stormCharge >= 100) {
+                appState.stormActive = true;
+                appState.stormTimer = 5.5;
+                appState.shakeTimer = 0.25;
+                appState.shakePower = 6;
+                spawnShockwave(hCx, hCy, '#fbbf24', 120);
+                spawnParticles(hCx, hCy, '#e6194b', 22, 1.3);
+                sound.playStormActivate();
+                showPoetryBanner('🔥 طوفان یاقوت بیدار شد', 'شراره مهر یخ‌ها را درهم می‌شکند؛ بی‌باک بتاز!', 2600);
+              }
+            }
+
+            spawnParticles(r.x, r.y, '#e6194b', 7, 0.75);
+            sound.playRuby(appState.combo);
+          }
+        }
+
+        // Collect hanging pomegranates (big ruby & storm boost)
+        for (let i = 0; i < pomegranatesList.length; i++) {
+          const pom = pomegranatesList[i];
+          pom.swing += dt * 3.4;
+          if (pom.collected) continue;
+          const dx = hCx - pom.x;
+          const dy = hCy - pom.y;
+          if (dx * dx + dy * dy <= (pom.r + 26) * (pom.r + 26)) {
+            pom.collected = true;
+            appState.rubies += 5;
+            appState.combo = Math.min(15, appState.combo + 2);
+            appState.maxCombo = Math.max(appState.maxCombo, appState.combo);
+            appState.comboTimer = 3.6;
+            if (!appState.stormActive) {
+              appState.stormCharge = Math.min(100, appState.stormCharge + 24);
+            }
+            spawnShockwave(pom.x, pom.y, '#e6194b', 78);
+            spawnParticles(pom.x, pom.y, '#fda4af', 16, 1.1);
+            sound.playRuby(appState.combo + 2);
+          }
+        }
+
+        // Shahnameh arch trigger
+        for (let i = 0; i < archesList.length; i++) {
+          const arch = archesList[i];
+          if (!arch.triggered && arch.x <= hero.x + hero.w) {
+            arch.triggered = true;
+            appState.rubies += 2;
+            showPoetryBanner(arch.verseObj.tag, arch.verseObj.line, 4200);
+          }
+        }
+
+        // Obstacle collision & Close Call ("لب تیغ") detection
+        const padX = 7;
+        const padY = 6;
+        const pLeft = hero.x + padX;
+        const pRight = hero.x + hero.w - padX;
+        const pTop = hero.y + padY;
+        const pBottom = hero.y + hero.h - padY;
+
+        for (let i = 0; i < obstaclesList.length; i++) {
+          const obs = obstaclesList[i];
+          if (obs.shattered) continue;
+
+          const oLeft = obs.x + 4;
+          const oRight = obs.x + obs.w - 4;
+          const oTop = obs.y + 4;
+          const oBottom = obs.y + obs.h - 4;
+
+          const overlaps = pRight > oLeft && pLeft < oRight && pBottom > oTop && pTop < oBottom;
+          if (overlaps) {
+            if (appState.stormActive) {
+              obs.shattered = true;
+              appState.rubies += 3;
+              appState.hitstopTimer = 0.035;
+              appState.shakeTimer = 0.16;
+              appState.shakePower = 5.5;
+              spawnShockwave(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, '#fbbf24', 64);
+              spawnParticles(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, '#7dd3fc', 16, 1.15);
+              sound.playIceShatter();
+            } else {
+              appState.shakeTimer = 0.35;
+              appState.shakePower = 10;
+              spawnParticles(hCx, hCy, '#38bdf8', 24, 1.3);
+              triggerEnding('ICE_SHATTER_FALL');
+              return;
+            }
+          } else if (!obs.nearMissed && obs.x + obs.w < hero.x) {
+            obs.nearMissed = true;
+            appState.closeCalls += 1;
+            appState.rubies += 2;
+            spawnParticles(hero.x, hCy, '#fde68a', 8, 0.8);
+          }
+        }
+
+        // Abyss fall check
+        if (hero.y > viewH + 55) {
+          appState.shakeTimer = 0.3;
+          appState.shakePower = 9;
+          triggerEnding('CHASM_SHADOW_FALL');
+          return;
+        }
+
+        // Prune off-screen items & generate ahead
+        platforms = platforms.filter((p) => p.x + p.w > -220);
+        rubiesList = rubiesList.filter((r) => !r.collected && r.x > -80);
+        pomegranatesList = pomegranatesList.filter((pm) => !pm.collected && pm.x > -90);
+        obstaclesList = obstaclesList.filter((o) => o.x + o.w > -90);
+        archesList = archesList.filter((a) => a.x > -160);
+
+        if (getFurthestPlatformRight() < viewW + 750) {
+          extendWorld(viewW + 1250);
+        }
+
+        // Update particles & shockwaves
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 460 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.life -= dt;
+          const progress = 1 - Math.max(0, sw.life / sw.maxLife);
+          sw.radius = 8 + (sw.maxRadius - 8) * (1 - Math.pow(1 - progress, 2));
+          if (sw.life <= 0) shockwaves.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      /* =======================================================================
+         PIXEL-ART RENDERER (SOUL KNIGHT AESTHETIC, TEXTURES & LIGHTING)
+         ======================================================================= */
+      function lerpColor(hexA, hexB, t) {
+        const clamped = Math.max(0, Math.min(1, t));
+        const a = parseInt(hexA.slice(1), 16);
+        const b = parseInt(hexB.slice(1), 16);
+        const r = Math.round(((a >> 16) & 255) + ((((b >> 16) & 255) - ((a >> 16) & 255)) * clamped));
+        const g = Math.round(((a >> 8) & 255) + ((((b >> 8) & 255) - ((a >> 8) & 255)) * clamped));
+        const bl = Math.round((a & 255) + (((b & 255) - (a & 255)) * clamped));
+        return `rgb(${r}, ${g}, ${bl})`;
+      }
+
+      function renderScene() {
+        ctx.save();
+
+        // Micro screen shake
+        if (appState.shakeTimer > 0 && appState.mode === 'PLAYING') {
+          const mag = appState.shakePower * (appState.shakeTimer / 0.35);
+          const sx = (Math.random() - 0.5) * mag * 2;
+          const sy = (Math.random() - 0.5) * mag * 2;
+          ctx.translate(sx, sy);
+        }
+
+        // Sky transitions from deep Dey night toward golden dawn as distance approaches 1200m
+        const dawnT = Math.max(0, Math.min(1, appState.distance / DAWN_TARGET_METERS));
+        const skyTop = lerpColor('#05060b', '#1e1b4b', dawnT * 0.7);
+        const skyMid = lerpColor('#0d1224', '#7c2d12', dawnT * 0.65);
+        const skyBot = lerpColor('#17192e', '#d97706', dawnT * 0.55);
+
+        const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+        grad.addColorStop(0, skyTop);
+        grad.addColorStop(0.62, skyMid);
+        grad.addColorStop(1, skyBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // Full Dey Moon & subtle pixel stars
+        const moonX = viewW * 0.78;
+        const moonY = Math.max(76, viewH * 0.17);
+        const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 110);
+        moonGlow.addColorStop(0, dawnT > 0.6 ? 'rgba(253, 224, 71, 0.42)' : 'rgba(253, 230, 138, 0.24)');
+        moonGlow.addColorStop(1, 'rgba(253, 230, 138, 0)');
+        ctx.fillStyle = moonGlow;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 110, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = dawnT > 0.65 ? '#fde047' : '#fef3c7';
+        ctx.fillRect(Math.floor(moonX - 20), Math.floor(moonY - 20), 40, 40);
+        ctx.fillStyle = skyTop;
+        ctx.fillRect(Math.floor(moonX - 20), Math.floor(moonY - 20), 6, 6);
+        ctx.fillRect(Math.floor(moonX + 14), Math.floor(moonY - 20), 6, 6);
+        ctx.fillRect(Math.floor(moonX - 20), Math.floor(moonY + 14), 6, 6);
+        ctx.fillRect(Math.floor(moonX + 14), Math.floor(moonY + 14), 6, 6);
+
+        // Parallax Layer 1: Snow-dusted mountain ridge & Persian domes/windcatchers
+        const scrollRef = appState.mode === 'PLAYING' ? appState.distance * 14 : appState.worldTime * 28;
+        const ridgeOffset = -(scrollRef * 0.15) % 240;
+        const floorRef = getBaseFloorY();
+
+        ctx.fillStyle = '#0c1020';
+        for (let x = ridgeOffset - 240; x < viewW + 240; x += 240) {
+          ctx.beginPath();
+          ctx.moveTo(x, floorRef + 60);
+          ctx.lineTo(x + 65, floorRef - 115);
+          ctx.lineTo(x + 135, floorRef - 55);
+          ctx.lineTo(x + 195, floorRef - 135);
+          ctx.lineTo(x + 240, floorRef + 60);
+          ctx.closePath();
+          ctx.fill();
+
+          // Snow cap on mountain peaks
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+          ctx.fillRect(Math.floor(x + 58), Math.floor(floorRef - 112), 14, 8);
+          ctx.fillRect(Math.floor(x + 188), Math.floor(floorRef - 132), 14, 8);
+          ctx.fillStyle = '#0c1020';
+        }
+
+        // Parallax Layer 2: Silhouette domes & windcatchers (بادگیر)
+        const cityOffset = -(scrollRef * 0.35) % 180;
+        ctx.fillStyle = '#111629';
+        for (let x = cityOffset - 180; x < viewW + 180; x += 180) {
+          const baseY = floorRef - 24;
+          ctx.fillRect(Math.floor(x + 20), Math.floor(baseY - 36), 44, 36);
+          // Dome
+          ctx.beginPath();
+          ctx.arc(x + 42, baseY - 36, 22, Math.PI, 0);
+          ctx.fill();
+          // Windcatcher tower
+          ctx.fillRect(Math.floor(x + 108), Math.floor(baseY - 54), 24, 54);
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+          ctx.fillRect(Math.floor(x + 113), Math.floor(baseY - 46), 4, 10);
+          ctx.fillRect(Math.floor(x + 123), Math.floor(baseY - 46), 4, 10);
+          ctx.fillStyle = '#111629';
+        }
+
+        // Swaying warm lanterns
+        for (let i = 0; i < lanterns.length; i++) {
+          const l = lanterns[i];
+          const angle = Math.sin(appState.worldTime * 2.2 + l.phase) * l.swayAmp;
+          const lx = l.x + Math.sin(angle) * 14;
+          const ly = l.y + 18;
+
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(l.x, 0);
+          ctx.lineTo(lx, ly);
+          ctx.stroke();
+
+          const lg = ctx.createRadialGradient(lx, ly + 8, 2, lx, ly + 8, 44);
+          lg.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
+          lg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(lx, ly + 8, 44, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(Math.floor(lx - 5), Math.floor(ly), 10, 14);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(Math.floor(lx - 3), Math.floor(ly + 3), 6, 8);
+        }
+
+        // Shahnameh Light Arches
+        for (let i = 0; i < archesList.length; i++) {
+          const arch = archesList[i];
+          const ax = Math.floor(arch.x);
+          const ay = Math.floor(arch.groundY);
+          const archW = 68;
+          const archH = 112;
+
+          ctx.fillStyle = 'rgba(253, 230, 138, 0.08)';
+          ctx.fillRect(ax - archW * 0.5, ay - archH, archW, archH);
+
+          ctx.strokeStyle = 'rgba(253, 230, 138, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ax - archW * 0.5, ay - archH, archW, archH);
+
+          // Glowing ruby emblem on arch crown
+          ctx.fillStyle = '#e6194b';
+          ctx.fillRect(ax - 5, ay - archH - 8, 10, 10);
+        }
+
+        // Textured Brick Rooftops with Snow Caps
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          const px = Math.floor(p.x);
+          const py = Math.floor(p.y);
+          const pw = Math.floor(p.w);
+          const ph = Math.floor(p.h);
+
+          // Main brick body
+          ctx.fillStyle = '#251924';
+          ctx.fillRect(px, py, pw, ph);
+
+          // Pixel brick pattern
+          const brickW = 24;
+          const brickH = 12;
+          for (let row = 1; row < Math.min(7, Math.ceil(ph / brickH)); row++) {
+            const by = py + row * brickH;
+            const stagger = (row % 2) * (brickW * 0.5);
+            for (let bx = px + stagger - brickW; bx < px + pw; bx += brickW) {
+              if (bx + brickW < px || bx > px + pw) continue;
+              ctx.fillStyle = (row + Math.floor(bx / brickW)) % 3 === 0 ? '#36212c' : '#1b121c';
+              ctx.fillRect(Math.max(px, Math.floor(bx + 1)), Math.floor(by + 1), brickW - 3, brickH - 3);
+            }
+          }
+
+          // Snow cap along top edge
+          if (p.hasSnow) {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(px, py - 5, pw, 8);
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillRect(px, py + 3, pw, 3);
+            // Small snow overhangs
+            for (let sx = px + 18; sx < px + pw - 24; sx += 54) {
+              ctx.fillStyle = '#f8fafc';
+              ctx.fillRect(Math.floor(sx), Math.floor(py + 3), 12, 4);
+            }
+          }
+        }
+
+        // Hanging Yalda Pomegranates
+        for (let i = 0; i < pomegranatesList.length; i++) {
+          const pom = pomegranatesList[i];
+          if (pom.collected) continue;
+          const swayX = Math.sin(pom.swing) * 5;
+          const cx = Math.floor(pom.x + swayX);
+          const cy = Math.floor(pom.y);
+
+          // Stem & crown
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(cx - 2, cy - pom.r - 6, 4, 6);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(cx - 5, cy - pom.r - 2, 10, 3);
+
+          // Ruby body with highlight
+          ctx.fillStyle = '#be123c';
+          ctx.beginPath();
+          ctx.arc(cx, cy, pom.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#e6194b';
+          ctx.beginPath();
+          ctx.arc(cx - 2, cy + 1, pom.r - 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fda4af';
+          ctx.fillRect(cx - 5, cy - 5, 4, 4);
+        }
+
+        // Ruby Pomegranate Seeds (یاقوت انار)
+        for (let i = 0; i < rubiesList.length; i++) {
+          const r = rubiesList[i];
+          if (r.collected) continue;
+          const bob = Math.sin(appState.worldTime * 5.2 + r.bobPhase) * 3;
+          const rx = Math.floor(r.x);
+          const ry = Math.floor(r.y + bob);
+
+          ctx.fillStyle = 'rgba(230, 25, 75, 0.24)';
+          ctx.beginPath();
+          ctx.arc(rx, ry, r.r + 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Pixel diamond ruby
+          ctx.fillStyle = '#e6194b';
+          ctx.beginPath();
+          ctx.moveTo(rx, ry - r.r);
+          ctx.lineTo(rx + r.r, ry);
+          ctx.lineTo(rx, ry + r.r);
+          ctx.lineTo(rx - r.r, ry);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#fecdd3';
+          ctx.fillRect(rx - 2, ry - 3, 3, 3);
+        }
+
+        // Frost Obstacles (Ice Spikes & Low Icicles)
+        for (let i = 0; i < obstaclesList.length; i++) {
+          const obs = obstaclesList[i];
+          if (obs.shattered) continue;
+          const ox = Math.floor(obs.x);
+          const oy = Math.floor(obs.y);
+          const ow = Math.floor(obs.w);
+          const oh = Math.floor(obs.h);
+
+          if (obs.type === 'ICE_SPIKE') {
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.moveTo(ox + ow * 0.5, oy);
+            ctx.lineTo(ox + ow, oy + oh);
+            ctx.lineTo(ox, oy + oh);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.moveTo(ox + ow * 0.5, oy + 4);
+            ctx.lineTo(ox + ow * 0.72, oy + oh);
+            ctx.lineTo(ox + ow * 0.28, oy + oh);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillRect(Math.floor(ox + ow * 0.44), Math.floor(oy + 10), 4, 12);
+          } else {
+            // Low hanging icicle cluster
+            ctx.fillStyle = '#0369a1';
+            ctx.fillRect(ox, oy, ow, 10);
+            ctx.fillStyle = '#7dd3fc';
+            ctx.beginPath();
+            ctx.moveTo(ox + 4, oy + 10);
+            ctx.lineTo(ox + 14, oy + oh);
+            ctx.lineTo(ox + 22, oy + 10);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(ox + 22, oy + 10);
+            ctx.lineTo(ox + 32, oy + oh - 6);
+            ctx.lineTo(ox + 40, oy + 10);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Soul Knight-Inspired Hero ("سوار یاقوت") + Flowing Crimson Scarf
+        if (appState.mode !== 'ENDED') {
+          // Flowing crimson scarf
+          if (hero.scarfPoints.length > 1) {
+            ctx.strokeStyle = appState.stormActive ? '#fbbf24' : '#e6194b';
+            ctx.lineWidth = hero.sliding ? 6 : 8;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(hero.scarfPoints[0].x, hero.scarfPoints[0].y);
+            for (let i = 1; i < hero.scarfPoints.length; i++) {
+              ctx.lineTo(hero.scarfPoints[i].x, hero.scarfPoints[i].y);
+            }
+            ctx.stroke();
+          }
+
+          // Ruby Storm aura
+          if (appState.stormActive) {
+            const aura = ctx.createRadialGradient(
+              hero.x + hero.w * 0.5,
+              hero.y + hero.h * 0.5,
+              6,
+              hero.x + hero.w * 0.5,
+              hero.y + hero.h * 0.5,
+              46
+            );
+            aura.addColorStop(0, 'rgba(251, 191, 36, 0.48)');
+            aura.addColorStop(0.6, 'rgba(230, 25, 75, 0.25)');
+            aura.addColorStop(1, 'rgba(230, 25, 75, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(hero.x + hero.w * 0.5, hero.y + hero.h * 0.5, 46, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Compact Soul Knight-style body with squash & stretch
+          const pivotX = hero.x + hero.w * 0.5;
+          const pivotY = hero.y + hero.h;
+          ctx.save();
+          ctx.translate(pivotX, pivotY);
+          ctx.scale(hero.scaleX, hero.scaleY);
+
+          const drawW = hero.w;
+          const drawH = hero.h;
+          const left = -drawW * 0.5;
+          const top = -drawH;
+
+          // Animated feet (3-frame cycle when running)
+          const stepFrame = hero.onGround && !hero.sliding
+            ? Math.sin(hero.runCycle) * 5
+            : 0;
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(Math.floor(left + 7 + stepFrame), Math.floor(top + drawH - 7), 8, 7);
+          ctx.fillRect(Math.floor(left + drawW - 15 - stepFrame), Math.floor(top + drawH - 7), 8, 7);
+
+          // Dark cloak torso
+          ctx.fillStyle = '#181c2e';
+          ctx.fillRect(Math.floor(left + 4), Math.floor(top + 12), drawW - 8, drawH - 18);
+
+          // Crimson sash & ruby chest gem
+          ctx.fillStyle = '#be123c';
+          ctx.fillRect(Math.floor(left + 5), Math.floor(top + drawH - 13), drawW - 10, 4);
+          ctx.fillStyle = '#fde68a';
+          ctx.fillRect(Math.floor(pivotX - 2), Math.floor(top + 17), 4, 4);
+
+          // Compact Soul Knight head / hood
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(Math.floor(left + 3), Math.floor(top), drawW - 6, 17);
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(Math.floor(left + 3.5), Math.floor(top + 0.5), drawW - 7, 16);
+
+          // Expressive glowing eyes facing right
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(Math.floor(left + 17), Math.floor(top + 6), 4, 5);
+          ctx.fillRect(Math.floor(left + 25), Math.floor(top + 6), 4, 5);
+
+          ctx.restore();
+        }
+
+        // Shockwaves
+        for (let i = 0; i < shockwaves.length; i++) {
+          const sw = shockwaves[i];
+          const alpha = Math.max(0, sw.life / sw.maxLife);
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        // Pixel particles
+        for (let i = 0; i < particles.length; i++) {
+          const pt = particles[i];
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(Math.floor(pt.x), Math.floor(pt.y), pt.size, pt.size);
+        }
+        ctx.globalAlpha = 1;
+
+        // Falling snow foreground
+        for (let i = 0; i < snowFlakes.length; i++) {
+          const flake = snowFlakes[i];
+          ctx.globalAlpha = flake.alpha;
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(Math.floor(flake.x), Math.floor(flake.y), flake.size, flake.size);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      /* =======================================================================
+         MAIN ANIMATION LOOP (SINGLE GUARDED RAF LOOP)
+         ======================================================================= */
+      let lastFrameTime = performance.now();
+      let rafId = null;
+
+      function frameLoop(now) {
+        const rawDt = (now - lastFrameTime) / 1000;
+        lastFrameTime = now;
+        const dt = Math.max(0.001, Math.min(rawDt, 0.05));
+
+        updateSimulation(dt);
+        renderScene();
+
+        rafId = window.requestAnimationFrame(frameLoop);
+      }
+
+      /* =======================================================================
+         EVENT LISTENERS (ATTACHED ONCE — ZERO DUPLICATES)
+         ======================================================================= */
+      function bindAllEvents() {
+        window.addEventListener('resize', resizeCanvas, { passive: true });
+
+        // Menu buttons
+        document.getElementById('btnQuickStart').addEventListener('click', startGameplayDirect);
+        document.getElementById('btnStoryStart').addEventListener('click', openStoryDialogue);
+        document.getElementById('btnOpenEndings').addEventListener('click', () => openSubModal(screens.ENDINGS_MODAL));
+        document.getElementById('btnOpenCredits').addEventListener('click', () => openSubModal(screens.CREDITS_MODAL));
+
+        // Dialogue buttons
+        document.getElementById('btnSkipDialogue').addEventListener('click', startGameplayDirect);
+        document.getElementById('btnNextDialogue').addEventListener('click', () => {
+          sound.unlock();
+          if (appState.dialogueIndex < DIALOGUE_SCRIPT.length - 1) {
+            appState.dialogueIndex += 1;
+            renderDialogueStep();
+          } else {
+            startGameplayDirect();
+          }
+        });
+
+        // HUD buttons
+        btnMuteHud.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sound.unlock();
+          sound.toggleMute();
+          refreshMenuUI();
+        });
+
+        document.getElementById('btnPauseHud').addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (appState.mode === 'PLAYING') {
+            setMode('PAUSED');
+          }
+        });
+
+        // Pause screen buttons
+        document.getElementById('btnResumeGame').addEventListener('click', () => {
+          sound.unlock();
+          if (appState.mode === 'PAUSED') {
+            lastFrameTime = performance.now();
+            setMode('PLAYING');
+          }
+        });
+
+        document.getElementById('btnRestartFromPause').addEventListener('click', startGameplayDirect);
+
+        document.getElementById('btnPauseToMenu').addEventListener('click', () => {
+          resetRunState();
+          setMode('MENU');
+        });
+
+        // Ending screen buttons
+        document.getElementById('btnPlayAgain').addEventListener('click', startGameplayDirect);
+        document.getElementById('btnEndingToMenu').addEventListener('click', () => {
+          resetRunState();
+          setMode('MENU');
+        });
+
+        // Sub-modal close buttons
+        document.getElementById('btnCloseEndings').addEventListener('click', closeSubModal);
+        document.getElementById('btnCloseCredits').addEventListener('click', closeSubModal);
+
+        // Mobile touch buttons
+        document.getElementById('btnTouchJump').addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          performJump();
+        });
+
+        document.getElementById('btnTouchSlide').addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          performSlide();
+        });
+
+        // Swipe gestures on canvas during gameplay
+        let swipeStartY = null;
+        let swipeStartX = null;
+
+        canvas.addEventListener('pointerdown', (e) => {
+          sound.unlock();
+          if (appState.mode !== 'PLAYING') return;
+          swipeStartX = e.clientX;
+          swipeStartY = e.clientY;
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+          if (appState.mode !== 'PLAYING' || swipeStartY === null) return;
+          const dy = e.clientY - swipeStartY;
+          const dx = e.clientX - swipeStartX;
+          swipeStartY = null;
+          swipeStartX = null;
+
+          if (Math.abs(dy) > 26 && Math.abs(dy) >= Math.abs(dx) * 0.7) {
+            if (dy < 0) {
+              performJump();
+            } else {
+              performSlide();
+            }
+          } else if (e.pointerType === 'mouse') {
+            performJump();
+          }
+        });
+
+        // Keyboard controls (Windows)
+        window.addEventListener('keydown', (e) => {
+          if (e.repeat) return;
+
+          if (e.code === 'KeyM') {
+            sound.unlock();
+            sound.toggleMute();
+            refreshMenuUI();
+            return;
+          }
+
+          if (e.code === 'Escape' || e.code === 'KeyP') {
+            if (appState.modalBefore) {
+              closeSubModal();
+            } else if (appState.mode === 'PLAYING') {
+              setMode('PAUSED');
+            } else if (appState.mode === 'PAUSED') {
+              lastFrameTime = performance.now();
+              setMode('PLAYING');
+            }
+            return;
+          }
+
+          if (appState.mode === 'DIALOGUE' && (e.code === 'Space' || e.code === 'Enter')) {
+            e.preventDefault();
+            document.getElementById('btnNextDialogue').click();
+            return;
+          }
+
+          if (appState.mode === 'PLAYING') {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+              e.preventDefault();
+              performJump();
+            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+              e.preventDefault();
+              performSlide();
+            }
+          }
+        });
+      }
+
+      /* =======================================================================
+         BOOT INITIALIZATION
+         ======================================================================= */
+      resizeCanvas();
+      refreshMenuUI();
+      bindAllEvents();
+      if (!rafId) {
+        lastFrameTime = performance.now();
+        rafId = window.requestAnimationFrame(frameLoop);
+      }
+    })();
+  </script>
+</body>
+</html>
